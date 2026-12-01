@@ -64,7 +64,8 @@ api = dict(Entities=Entities,Items=Items,Grounds=Grounds,Unlocks=Unlocks,Hats=Ha
            num_items=lambda item:state['inventory'][item],
            num_unlocked=lambda unlock:state['unlocks'].get(unlock,0),print=lambda *args:None)
 mods={}
-for name in ['config','mining_navigation','mining_common','coal_strategy','iron_strategy','mining']:
+for name in ['config','resources','mining_navigation','mining_common','coal_strategy','iron_strategy','under_crop_common',
+       'rice_strategy','bamboo_strategy','pet_pumpkin_strategy','mining']:
     path=ROOT/(name+'.py');source=path.read_text();tree=ast.parse(source)
     assert not any(isinstance(node,(ast.For,ast.ClassDef,ast.ListComp,ast.DictComp,ast.SetComp,ast.GeneratorExp)) for node in ast.walk(tree))
     module=ModuleType(name);module.__dict__.update(api);sys.modules[name]=module

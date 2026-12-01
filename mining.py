@@ -2,31 +2,55 @@ import config
 import mining_common
 import coal_strategy
 import iron_strategy
+import rice_strategy
+import bamboo_strategy
+import pet_pumpkin_strategy
 
 
 def validate():
-    if config.MINING_PRESET not in ["blocks", "coal", "iron"]:
-        return "Select blocks, coal, or iron as MINING_PRESET."
+    preset = config.MINING_PRESET
+    if preset not in ["blocks", "coal", "iron", "rice", "bamboo", "petrified_pumpkins"]:
+        return "Unknown MINING_PRESET. Check the available mining strategies."
     if num_unlocked(Unlocks.Mining) == 0:
         return "Unlock Mining before selecting the mining activity."
-    if config.MINING_PRESET != "blocks":
+    if preset not in ["blocks", "bamboo"]:
         if num_unlocked(Unlocks.Underground_Senses) == 0:
-            return "Coal and iron strategies require Underground Senses."
-        if config.MINING_PRESET == "coal" and num_unlocked(Unlocks.Coal) == 0:
-            return "Unlock Coal before selecting the coal preset."
-        if config.MINING_PRESET == "iron" and num_unlocked(Unlocks.Iron) == 0:
-            return "Unlock Iron before selecting the iron preset."
+            return "This underground strategy requires Underground Senses."
+    required = None
+    if preset == "coal":
+        required = Unlocks.Coal
+    elif preset == "iron":
+        required = Unlocks.Iron
+    elif preset == "rice":
+        required = Unlocks.Rice
+    elif preset == "bamboo":
+        required = Unlocks.Bamboo
+    elif preset == "petrified_pumpkins":
+        required = Unlocks.Petrified_Pumpkins
+    if required != None and num_unlocked(required) == 0:
+        return "Unlock the selected mining resource before running this preset."
     if config.MINING_DIG_ATTEMPTS < 1 or config.MINING_WORLDS < 0:
-        return "Check mining sweep, attempt, and world settings."
-    if config.MINING_PRESET == "blocks" and config.MINING_SWEEPS_PER_WORLD < 1:
+        return "Check mining dig attempts and world count."
+    if preset == "blocks" and config.MINING_SWEEPS_PER_WORLD < 1:
         return "MINING_SWEEPS_PER_WORLD must be positive."
-    if config.MINING_PRESET == "coal" and (config.COAL_MAX_DEPTH < 1 or config.COAL_MAX_DEPTH > 16):
+    if preset == "coal" and (config.COAL_MAX_DEPTH < 1 or config.COAL_MAX_DEPTH > 16):
         return "COAL_MAX_DEPTH must be between 1 and 16."
-    if config.MINING_PRESET == "iron" and (config.IRON_ROCK_LAYERS < 1 or config.IRON_MAX_DEPTH < 1):
-        return "Iron layer and depth budgets must be positive."
-    if config.MINING_PRESET != "blocks":
+    if preset == "iron" and (config.IRON_ROCK_LAYERS < 1 or config.IRON_MAX_DEPTH < 1):
+        return "Iron depth budgets must be positive."
+    if preset in ["coal", "iron", "petrified_pumpkins"]:
         if config.MINING_SHAFT_SPACING < 1 or config.MINING_SHAFT_ACTIONS < 1 or config.MINING_MAX_SHAFTS_PER_WORLD < 0:
             return "Check shaft spacing, action budget, and shaft count settings."
+    if preset == "petrified_pumpkins":
+        if config.PETRIFIED_MAX_DEPTH < 1 or config.PETRIFIED_SHAFT_ACTIONS < 1:
+            return "Petrified pumpkin depth and action budgets must be positive."
+    if preset in ["rice", "bamboo"] and config.UNDERGROUND_GROWTH_WAIT_FLIPS < 0:
+        return "Growth wait flips cannot be negative."
+    if preset == "rice":
+        if config.RICE_MAX_DEPTH < 1 or config.RICE_CYCLES_PER_WORLD < 1 or config.RICE_MAX_PASSES < 1:
+            return "Rice depth, cycle, and growth pass budgets must be positive."
+    if preset == "bamboo":
+        if config.BAMBOO_HARVESTS_PER_PLANT < 1 or config.BAMBOO_MAX_PASSES < 1 or config.BAMBOO_RICE_RESERVE < 0:
+            return "Check bamboo harvest, growth pass, and rice reserve settings."
     if config.MINING_MAX_EMPTY_WORLDS < 1:
         return "MINING_MAX_EMPTY_WORLDS must be positive."
     return None
@@ -39,7 +63,10 @@ def run():
         return False
     strategies = {"blocks": mining_common.blocks_world,
                   "coal": coal_strategy.collect_world,
-                  "iron": iron_strategy.collect_world}
+                  "iron": iron_strategy.collect_world,
+                  "rice": rice_strategy.collect_world,
+                  "bamboo": bamboo_strategy.collect_world,
+                  "petrified_pumpkins": pet_pumpkin_strategy.collect_world}
     collect = strategies[config.MINING_PRESET]
     worlds = 0
     empty = 0

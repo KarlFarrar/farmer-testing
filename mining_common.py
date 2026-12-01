@@ -117,12 +117,14 @@ def shaft_starts(size):
     return starts
 
 
-def search_shaft(size, ore, max_depth, rock_layers, stop_grounds, visited):
+def search_shaft(size, ore, max_depth, rock_layers, stop_grounds, visited, action_limit=None):
     report = {"ok": True, "reason": "", "digs": 0, "rock_seen": False}
     limit = max_depth
     actions = 0
     directions = [North, East, South, West]
-    while actions < config.MINING_SHAFT_ACTIONS:
+    if action_limit == None:
+        action_limit = config.MINING_SHAFT_ACTIONS
+    while actions < action_limit:
         if get_world_size() != size:
             report["ok"] = False
             report["reason"] = "Field size changed during shaft search."
@@ -182,7 +184,7 @@ def search_shaft(size, ore, max_depth, rock_layers, stop_grounds, visited):
     return report
 
 
-def collect_shafts(ore, item, max_depth, rock_layers, stop_grounds):
+def collect_shafts(ore, item, max_depth, rock_layers, stop_grounds, action_limit=None):
     reset_world()
     size = get_world_size()
     starts = shaft_starts(size)
@@ -196,7 +198,7 @@ def collect_shafts(ore, item, max_depth, rock_layers, stop_grounds):
             return result(False, "Field size changed between shafts.", digs, num_items(item) - before)
         if not mining_navigation.go_to(starts[i][0], starts[i][1]):
             return result(False, "Could not reach the next shaft.", digs, num_items(item) - before)
-        report = search_shaft(size, ore, max_depth, rock_layers, stop_grounds, visited)
+        report = search_shaft(size, ore, max_depth, rock_layers, stop_grounds, visited, action_limit)
         digs = digs + report["digs"]
         rock_seen = rock_seen or report["rock_seen"]
         if not report["ok"]:

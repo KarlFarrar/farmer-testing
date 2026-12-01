@@ -58,7 +58,7 @@ while crop_index < len(crop_names):
     ENTITY_CROPS[CROPS[crop_name]["entity"]] = crop_name
     crop_index = crop_index + 1
 
-# Mining presets: blocks, coal, iron. Coal/iron require Underground Senses.
+# Mining presets: blocks, coal, iron, rice, bamboo, petrified_pumpkins.
 # Each mining world is reset before excavation. Selecting mining authorizes
 # that reset; do not select it while preserving a growing farm.
 MINING_SWEEPS_PER_WORLD = 4
@@ -78,3 +78,14 @@ MINING_SHAFT_SPACING = 3
 # 0 searches every spaced start; positive values cap starts per world.
 MINING_MAX_SHAFTS_PER_WORLD = 0
 MINING_SHAFT_ACTIONS = 256
+
+# Underground crop strategies. Growth polling does not require Timing.
+RICE_MAX_DEPTH = 64
+RICE_CYCLES_PER_WORLD = 3
+RICE_MAX_PASSES = 120
+BAMBOO_HARVESTS_PER_PLANT = 3
+BAMBOO_MAX_PASSES = 300
+BAMBOO_RICE_RESERVE = 0
+UNDERGROUND_GROWTH_WAIT_FLIPS = 1
+PETRIFIED_MAX_DEPTH = 256
+PETRIFIED_SHAFT_ACTIONS = 512

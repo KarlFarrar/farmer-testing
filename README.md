@@ -2,7 +2,7 @@
 
 
 ## Install
-Create/replace the fourteen in-game files listed below in the same folder.
+Create/replace the eighteen in-game files listed below in the same folder.
 The downloadable filenames end in .py; in-game imports omit the extension.
 Run main only. Stop the previous script before changing settings.
 
@@ -19,6 +19,10 @@ mining               Dispatches block, coal, and iron mining activities.
 mining_common        Shared world resets and depth-aware excavation.
 coal_strategy        Shallow shaft search and visible coal detection.
 iron_strategy        Direct shafts and visible iron following.
+under_crop_common  Batch affordability, clay exposure, and bounded growth waits.
+rice_strategy        Rice batches on successive clay terraces.
+bamboo_strategy      Access lanes, fruit plucking, and retained-stem harvesting.
+pet_pumpkin_strategy  Deep fossil shafts yielding ordinary pumpkins.
 mining_navigation    Bounded underground movement.
 
 ## Replacing the old set
@@ -137,6 +141,93 @@ rock fails explicitly. Failed reports preserve the ore collected so far.
 
 The blocks preset retains its old layer traversal. These changes do not use
 coal-consuming prospecting, repair terrain, or solve deeper mining puzzles.
+
+## Rice, bamboo, and petrified pumpkins
+
+Four new game files must be installed alongside the existing modules:
+`under_crop_common`, `rice_strategy`, `bamboo_strategy`, and
+`pet_pumpkin_strategy`. Update `mining`, `mining_common`, and `config`
+as well. The current selected preset is preserved.
+
+```python
+ACTIVITY = "mining"
+MINING_PRESET = "rice"  # or "bamboo" / "petrified_pumpkins"
+MINING_WORLDS = 1
+```
+
+Rice exposes clay across the field before planting any rice. Excavation and
+growth are separate phases so later digging does not destroy a growing batch.
+After harvesting the whole batch, the next cycle digs the dry terraces to
+expose more clay. It stops when the clay runs out or the configured cycle
+budget is reached. Rice is planted directly on clay; no tilling, watering, or
+fertilizer is applied. Grow and stockpile the hay required by the current
+`get_cost(Entities.Rice)` first. Each planting batch is checked against costs
+and reserves before planting begins.
+
+```python
+RICE_MAX_DEPTH = 64
+RICE_CYCLES_PER_WORLD = 3
+RICE_MAX_PASSES = 120
+```
+
+Bamboo uses surface soil; its mining-tree placement does not require digging
+underground. On 6x6 it plants 18 tiles in odd-numbered rows, with the southern
+even-numbered rows kept clear as access lanes. It checks that enough rice is
+available for the entire layout before resetting the world. The recipe is
+read with `get_cost`, including your resource reserves and optional additional
+`BAMBOO_RICE_RESERVE`. Run the rice preset first if this check fails.
+
+The drone leaves each new plant so it can grow, enters at the measured fruit
+height to pluck fruit, and harvests a mature column at hover height 1 to retain
+its stem. It repeats the fruit/regrowth process without replanting during the
+batch. Planting, digging, and harvesting reset hover, so travel restores the
+required height explicitly. No ground-level entry is used for routine harvests.
+
+```python
+BAMBOO_HARVESTS_PER_PLANT = 3
+BAMBOO_MAX_PASSES = 300
+BAMBOO_RICE_RESERVE = 0
+UNDERGROUND_GROWTH_WAIT_FLIPS = 1
+```
+
+Growth polling does not require Timing. One `do_a_flip()` between unfinished
+passes gives plants time to grow. Both crops have pass limits: if those limits
+expire, the strategy stops with plants in place instead of waiting forever.
+The pass budgets are configurable, not guarantees about every upgrade level.
+Bamboo requires at least 2x2 for this access-lane layout. Repeating mining worlds
+resets the retained stems after each configured bamboo harvest batch; increase
+`BAMBOO_HARVESTS_PER_PLANT` and the pass budget to amortize rice over more cycles.
+
+Petrified pumpkins are dug, not planted. The preset searches deep spaced shafts
+and follows neighboring fossil blocks through the existing ore-search helper.
+Its gains are measured in ordinary `Items.Pumpkin`. Fossils are randomly placed;
+a bounded search can find none, and shafts do not guarantee recovery of entire
+3x3x3 or 5x5x5 deposits before cave-ins.
+
+```python
+PETRIFIED_MAX_DEPTH = 256
+PETRIFIED_SHAFT_ACTIONS = 512
+```
+
+The larger action budget applies only to fossil searches. Coal and iron keep
+their existing depth and action settings. No Jump, Timing, extra drones, or
+Prospecting is required. Selected-resource research is checked before resets.
+
+Mechanics were verified against exported in-game guides:
+[rice](https://github.com/ChristopheCVB/TheFarmerWasReplacedDocs/blob/main/guides/unlocks/rice.md),
+[bamboo](https://github.com/ChristopheCVB/TheFarmerWasReplacedDocs/blob/main/guides/unlocks/bamboo.md),
+and [petrified pumpkins](https://github.com/ChristopheCVB/TheFarmerWasReplacedDocs/blob/main/guides/unlocks/petrified_pumpkins.md).
+
+Run the additional offline checks:
+
+```powershell
+python tests/under_crop_checks.py
+```
+
+These cover clay exhaustion, excavation-before-planting, resource shortages,
+fruit plucking, partial bamboo harvests and retained stems, access lanes at
+multiple field sizes, growth limits, fossil yields, and research guards.
+The models do not reproduce all live-game physics or prove optimal throughput.
 
 ## Returning to farming
 Stop main. Set ACTIVITY = "farm" and RESET_WORLD_ON_START = True, then run main.
