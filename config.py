@@ -1,0 +1,67 @@
+# Change these settings, stop the running script, then run main again.
+ACTIVITY = "farm"
+FARM_PRESET = "balanced"
+MINING_PRESET = "blocks"
+
+PUMPKINS_ENABLED = True
+SUNFLOWERS_ENABLED = True
+SUPPORT_INPUTS = True
+
+# Explicit startup reset: removes crops and restores the surface/world.
+# Set True when returning from an underground run, then run main.
+RESET_WORLD_ON_START = False
+
+# Patterns repeat over the remaining tiles, not fixed columns.
+FARM_PRESETS = {
+    "balanced": {"pattern": ["grass", "wood", "carrot", "carrot"],
+                 "pumpkin_divisor": 2, "sunflower_divisor": 3},
+    "grass": {"pattern": ["grass"]},
+    "wood": {"pattern": ["wood"]},
+    "carrots": {"pattern": ["grass", "wood", "carrot", "carrot", "carrot", "carrot"],
+                "focus": "carrot"},
+    "pumpkins": {"pattern": ["grass", "wood", "carrot", "carrot"],
+                 "focus": "pumpkin"},
+    "power": {"pattern": ["grass", "wood", "carrot", "carrot"],
+              "focus": "sunflower"}
+}
+
+SUPPORT_BORDER = 2
+MAX_SUNFLOWER_HARVESTS_PER_PASS = 6
+REPORT_EVERY_PASSES = 0
+
+WATER_ENABLED = True
+WATER_RESERVE = 0
+FERTILIZER_ENABLED = False
+FERTILIZER_RESERVE = 0
+RESOURCE_RESERVES = {Items.Hay: 0, Items.Wood: 0, Items.Carrot: 0}
+PROTECT_PUMPKIN_INPUTS = True
+
+CROPS = {
+    "grass": {"entity": Entities.Grass, "ground": Grounds.Grassland,
+              "water": 0.25, "fertilize": False},
+    "wood": {"entity": Entities.Bush, "ground": Grounds.Grassland,
+             "water": 0.25, "fertilize": False},
+    "carrot": {"entity": Entities.Carrot, "ground": Grounds.Soil,
+               "water": 0.5, "fertilize": False},
+    "pumpkin": {"entity": Entities.Pumpkin, "ground": Grounds.Soil,
+                "water": 0.5, "fertilize": False},
+    "sunflower": {"entity": Entities.Sunflower, "ground": Grounds.Soil,
+                  "water": 0.5, "fertilize": False}
+}
+
+# Build reverse lookup once, so adding an ordinary crop only needs a CROPS entry.
+ENTITY_CROPS = {Entities.Tree: "wood"}
+crop_names = list(CROPS)
+crop_index = 0
+while crop_index < len(crop_names):
+    crop_name = crop_names[crop_index]
+    ENTITY_CROPS[CROPS[crop_name]["entity"]] = crop_name
+    crop_index = crop_index + 1
+
+# Starter block excavation only; this does not search for or preserve ore veins.
+# Each mining world is reset before excavation. Selecting mining authorizes
+# that reset; do not select it while preserving a growing farm.
+MINING_SWEEPS_PER_WORLD = 4
+MINING_DIG_ATTEMPTS = 64
+# 0 repeats worlds indefinitely; a positive value finishes after that many.
+MINING_WORLDS = 1
