@@ -9,8 +9,8 @@ def enum(names):
     return SimpleNamespace(**{name:name for name in names.split()})
 Entities=enum('Grass Bush Tree Carrot Pumpkin Dead_Pumpkin Sunflower')
 Items=enum('Hay Wood Carrot Water Fertilizer Power')
-Grounds=enum('Grassland Soil Bedrock')
-Unlocks=enum('Mining Underground_Senses')
+Grounds=enum('Grassland Soil Bedrock Rock Iron')
+Unlocks=enum('Mining Underground_Senses Coal Iron')
 Hats=enum('Straw_Hat Mining_Hat')
 state={'size':6,'x':0,'y':0,'tiles':{},'harvests':[], 'cost_reads':Counter(),
        'inventory':dict(Hay=100000,Wood=100000,Carrot=100000,Water=0,Fertilizer=0),
@@ -60,7 +60,8 @@ api=dict(Entities=Entities,Items=Items,Grounds=Grounds,Unlocks=Unlocks,Hats=Hats
          num_unlocked=lambda unlock:state['unlocks'].get(unlock,0),
          change_hat=lambda hat:state.update(hat=hat),clear=clear,dig=dig)
 names=['config','resources','farm_navigation','farm_layout','crop_care',
-       'pumpkin_strategy','sunflower_strategy','farm','mining_navigation','mining']
+       'pumpkin_strategy','sunflower_strategy','farm','mining_navigation',
+       'mining_common','coal_strategy','iron_strategy','mining']
 mods={}
 for name in names:
     path=root/(name+'.py');source=path.read_text();tree=ast.parse(source)
@@ -160,6 +161,7 @@ assert not mods['mining_navigation'].go_to(1,0)
 state['blocked']=False
 
 # Mining guard before any reset; successful bounded world; failed digs bounded.
+config.MINING_PRESET='blocks'
 assert mods['mining'].run() is False and state['clears']==0
 state['unlocks']['Mining']=1
 config.MINING_WORLDS=1;config.MINING_SWEEPS_PER_WORLD=2

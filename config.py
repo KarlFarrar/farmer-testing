@@ -1,7 +1,7 @@
 # Change these settings, stop the running script, then run main again.
-ACTIVITY = "farm"
+ACTIVITY = "mining"
 FARM_PRESET = "balanced"
-MINING_PRESET = "blocks"
+MINING_PRESET = "coal"
 
 PUMPKINS_ENABLED = True
 SUNFLOWERS_ENABLED = True
@@ -58,10 +58,17 @@ while crop_index < len(crop_names):
     ENTITY_CROPS[CROPS[crop_name]["entity"]] = crop_name
     crop_index = crop_index + 1
 
-# Starter block excavation only; this does not search for or preserve ore veins.
+# Mining presets: blocks, coal, iron. Coal/iron require Underground Senses.
 # Each mining world is reset before excavation. Selecting mining authorizes
 # that reset; do not select it while preserving a growing farm.
 MINING_SWEEPS_PER_WORLD = 4
 MINING_DIG_ATTEMPTS = 64
 # 0 repeats worlds indefinitely; a positive value finishes after that many.
 MINING_WORLDS = 1
+
+# Coal covers the shallow dirt layers. Iron detects rock before its extra budget.
+COAL_LAYERS = 16
+IRON_ROCK_LAYERS = 16
+IRON_MAX_DEPTH = 64
+MINING_MAX_EMPTY_WORLDS = 3
+MINING_REPORT_WORLDS = True

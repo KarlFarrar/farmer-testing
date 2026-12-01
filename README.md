@@ -2,7 +2,7 @@
 
 
 ## Install
-Create/replace the eleven in-game files listed below in the same folder.
+Create/replace the fourteen in-game files listed below in the same folder.
 The downloadable filenames end in .py; in-game imports omit the extension.
 Run main only. Stop the previous script before changing settings.
 
@@ -15,7 +15,10 @@ farm_navigation      Surface movement.
 crop_care            Ordinary crop planting, watering, fertilizer, and conversion.
 pumpkin_strategy     Repairs and harvests the planned pumpkin square.
 sunflower_strategy   Tracks and chooses maximum-petal sunflower harvests.
-mining               First-unlock block excavation activity.
+mining               Dispatches block, coal, and iron mining activities.
+mining_common        Shared world resets and depth-aware excavation.
+coal_strategy        Shallow, layer-by-layer coal collection.
+iron_strategy        Upper-rock excavation for iron.
 mining_navigation    Bounded underground movement.
 
 ## Replacing the old set
@@ -83,24 +86,48 @@ If a crop needs sorting, a multi-tile harvest rule, a route, or a puzzle solver,
 give it a strategy module and coordinate it from farm instead of putting the
 rule in generic crop care. Geometry belongs in farm_layout.
 
-## Mining - starter blocks only
+## Mining: blocks, coal, and iron
+
+The default activity is now `mining`, with `MINING_PRESET = "coal"` and one
+finite world. Run `main` in the game. Select iron by changing:
+
+```python
 ACTIVITY = "mining"
-MINING_PRESET = "blocks"
-MINING_WORLDS = 1
+MINING_PRESET = "iron"  # or "coal" / "blocks"
+MINING_WORLDS = 1      # 0 repeats until stopped or a failure/empty-world limit
+```
 
-Mining must be unlocked. Selecting mining resets the world and removes the
-existing farm before each mining world. The starter changes to a normal hat,
-calls clear(), equips the mining hat, then excavates a bounded number of
-serpentine sweeps, attempting one successful dig at each coordinate per sweep.
-Default: four sweeps through one world. MINING_WORLDS = 0 repeats worlds.
-Movement and digging failures stop instead of spinning indefinitely.
-Underground Senses, if unlocked, enables a bedrock check. Otherwise the
-dig-attempt limit still bounds failed digging. No extra drones are used.
+Selecting mining clears the existing farm before each world. The controller
+checks required unlocks before resetting. Coal and iron require Mining,
+Underground Senses, and the corresponding ore unlock. Neither routine requires
+Timing, Prospecting, extra drones, or Python `for` loops.
 
-This starter collects ordinary blocks. It is not an optimized mining solver,
-does not preserve cave-in ore, and does not locate coal, iron, quartz, or
-solve underground puzzles. Add separate mining strategies as those unlock.
-Mining is synchronous: farming is not running while the mining activity runs.
+- `mining_common` owns resetting, bounded digging, depth-aware excavation,
+  and consistent result reports.
+- `coal_strategy` excavates shallow layers. `COAL_LAYERS = 16` is the default;
+  the configurable range is 1 through 16.
+- `iron_strategy` excavates until it observes actual Rock or Iron, then
+  continues `IRON_ROCK_LAYERS = 16` layers beyond that first observation.
+  `IRON_MAX_DEPTH = 64` bounds the entire search/excavation depth. If no rock
+  is found within the budget, it stops with an explanation.
+
+Both strategies complete one field layer before deepening the next, using
+actual `get_pos_z()` readings. Tiles already lowered by cave-ins are skipped
+until the rest catches up. A successful dig that does not lower the tile,
+blocked movement, bedrock, and field-size changes stop the run explicitly.
+Routes reverse between layers and adapt to the current square field size.
+
+Iron uses broad excavation of the upper rock region, collecting shallow coal
+as a byproduct. It does not spend coal on prospecting or follow individual
+veins. This is a bounded baseline for the current unlocks, not a proven maximum
+throughput solver. These routines do not guarantee preservation of every ore
+lost to game cave-ins, and do not use `place()` to repair terrain.
+
+`MINING_REPORT_WORLDS = True` prints each world's actual inventory gain.
+`MINING_MAX_EMPTY_WORLDS = 3` prevents indefinite runs from endlessly resetting
+worlds without collecting the selected resource. `MINING_WORLDS` counts completed
+worlds, including empty ones. A partial failed world's gain is also reported.
+The blocks preset retains its configurable `MINING_SWEEPS_PER_WORLD` behavior.
 
 ## Returning to farming
 Stop main. Set ACTIVITY = "farm" and RESET_WORLD_ON_START = True, then run main.
@@ -138,3 +165,16 @@ python tests/offline_checks.py
 ```
 
 These checks simulate game APIs; they do not execute the actual game.
+
+Run the new depth-aware mining checks as well:
+
+```powershell
+python tests/mining_checks.py
+```
+
+These are offline simulations, not execution in the game. Current mining API
+names and the shallow coal/upper-rock strategies were checked against the
+public source examples:
+
+- https://github.com/Semy0nBu/the-farmer-was-replaced/blob/main/scripts/dlc/coal.py
+- https://github.com/Semy0nBu/the-farmer-was-replaced/blob/main/scripts/dlc/iron.py
