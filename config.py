@@ -66,9 +66,15 @@ MINING_DIG_ATTEMPTS = 64
 # 0 repeats worlds indefinitely; a positive value finishes after that many.
 MINING_WORLDS = 1
 
-# Coal covers the shallow dirt layers. Iron detects rock before its extra budget.
-COAL_LAYERS = 16
+# Coal and iron use spaced shafts plus visible ore detection.
+COAL_MAX_DEPTH = 16
 IRON_ROCK_LAYERS = 16
 IRON_MAX_DEPTH = 64
 MINING_MAX_EMPTY_WORLDS = 3
 MINING_REPORT_WORLDS = True
+
+# Shaft spacing is approximate; starts are spread around the wrapping field.
+MINING_SHAFT_SPACING = 3
+# 0 searches every spaced start; positive values cap starts per world.
+MINING_MAX_SHAFTS_PER_WORLD = 0
+MINING_SHAFT_ACTIONS = 256

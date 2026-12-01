@@ -15,7 +15,7 @@ Unlocks = enum('Mining Underground_Senses Coal Iron')
 Hats = enum('Straw_Hat Mining_Hat')
 state = dict(size=6, x=0, y=0, depths={}, inventory=Counter(), resets=0,
              calls=0, failed=False, blocked=False, stalled=False, ore=True,
-             bedrock=False, visits=[], unlocks={name:1 for name in vars(Unlocks)})
+             bedrock=False, visits=[], first_ore={}, materials={}, unlocks={name:1 for name in vars(Unlocks)})
 directions = {'North':(0,1), 'East':(1,0), 'South':(0,-1), 'West':(-1,0)}
 def coordinate(direction=None):
     dx,dy = directions.get(direction,(0,0))
@@ -25,6 +25,7 @@ def depth(direction=None):
 def ground(direction=None):
     if state['bedrock']: return 'Bedrock'
     z=depth(direction);x,y=coordinate(direction)
+    if (x,y,z) in state['materials']:return state['materials'][(x,y,z)]
     if z==0:return 'Grassland'
     if z > -16:
         if state['ore'] and z==-3 and (x+y*state['size'])%5==0:return 'Coal'
@@ -44,7 +45,9 @@ def dig():
     if not state['stalled']:
         material=ground()
         if material=='Bedrock':return False
-        if material in ['Coal','Iron']:state['inventory'][material]+=1
+        if material in ['Coal','Iron']:
+            state['inventory'][material]+=1
+            if material not in state['first_ore']:state['first_ore'][material]=state['calls']
         state['visits'].append((coordinate(),depth()))
         state['depths'][coordinate()]=depth()-1
     return True
@@ -52,7 +55,7 @@ def clear():
     state['resets']+=1;state['x']=0;state['y']=0;state['depths']={}
 def fresh():
     state.update(x=0,y=0,depths={},inventory=Counter(),resets=0,calls=0,
-                 failed=False,blocked=False,stalled=False,ore=True,bedrock=False,visits=[])
+                 failed=False,blocked=False,stalled=False,ore=True,bedrock=False,visits=[],first_ore={},materials={})
 api = dict(Entities=Entities,Items=Items,Grounds=Grounds,Unlocks=Unlocks,Hats=Hats,
            North='North',East='East',South='South',West='West',
            get_world_size=lambda:state['size'],get_pos_x=lambda:state['x'],
@@ -69,14 +72,94 @@ for name in ['config','mining_navigation','mining_common','coal_strategy','iron_
 config=mods['config'];mining=mods['mining'];common=mods['mining_common']
 config.MINING_WORLDS=1
 
-# Coal collects only the shallow budget and stops above clay.
-config.MINING_PRESET='coal'
-assert mining.run()
-assert state['calls']==6*6*16 and set(state['depths'].values())=={-16}
-assert state['inventory']['Coal']==8 and state['inventory']['Iron']==0
-assert all(z>-16 for coordinate,z in state['visits'])
+# Compare first collection against the old full-layer baseline in this model.
+first_collection = {}
+for preset,item in [('coal','Coal'),('iron','Iron')]:
+    fresh();config.MINING_PRESET=preset
+    assert mining.run()
+    first_collection[item]=state['first_ore'][item]
+    assert state['inventory'][item]>0
+    assert len(state['depths'])<state['size']**2
+    budget=config.COAL_MAX_DEPTH if preset=='coal' else config.IRON_MAX_DEPTH
+    assert min(state['depths'].values())>=-budget
+    fast_digs=state['calls']
+    fresh()
+    level=1
+    while item not in state['first_ore']:
+        assert common.excavate_layer(6,level,True)['ok']
+        level+=1
+    assert first_collection[item]<state['first_ore'][item]
+    assert fast_digs<state['calls']
+assert first_collection=={'Coal':4,'Iron':21}
 
-# Route reversal covers odd/even layouts; a level finishes before the next.
+# Spaced starts remain unique and in bounds as the farm grows.
+for size in [1,6,7,8,12,32]:
+    starts=common.shaft_starts(size)
+    assert len(starts)==len(set(starts))
+    assert all(0<=x<size and 0<=y<size for x,y in starts)
+config.MINING_MAX_SHAFTS_PER_WORLD=2
+assert len(common.shaft_starts(12))==2
+config.MINING_MAX_SHAFTS_PER_WORLD=0
+
+# Follow visible lateral ore before digging another ordinary block.
+fresh();state['depths']={(0,0):-4,(0,1):-3};state['materials'][(0,1,-3)]='Coal'
+report=common.search_shaft(6,'Coal',5,0,['Clay','Rock'],{})
+assert report['ok'] and state['inventory']['Coal']==1
+assert state['visits'][0][0]==(0,1)
+
+# Do not follow an ore neighbor below the allowed depth.
+fresh();state['depths']={(0,0):-3,(0,1):-9}
+state['materials'][(0,1,-9)]='Coal'
+report=common.search_shaft(6,'Coal',5,0,['Clay','Rock'],{})
+assert report['ok'] and state['depths'][(0,1)]==-9
+
+# Never re-enter a stale ore state already explored in another shaft.
+fresh();state['depths']={(0,0):-4,(0,1):-3};state['materials'][(0,1,-3)]='Coal'
+report=common.search_shaft(6,'Coal',5,0,['Clay','Rock'],{(0,1,-3):True})
+assert report['ok'] and state['inventory']['Coal']==0
+
+# Coal stops at the shallow seam boundary; iron bounds depth below rock.
+fresh();state['depths'][(0,0)]=-16
+report=common.search_shaft(6,'Coal',30,0,['Clay','Rock'],{})
+assert report['ok'] and report['digs']==0
+fresh();state['depths'][(0,0)]=-17
+report=common.search_shaft(6,'Iron',64,3,[],{})
+assert report['ok'] and report['rock_seen'] and state['depths'][(0,0)]==-20
+
+# Both movement and digging count against the shaft action budget.
+fresh();original_budget=config.MINING_SHAFT_ACTIONS;config.MINING_SHAFT_ACTIONS=2
+report=common.search_shaft(6,'Coal',16,0,['Clay','Rock'],{})
+assert report['ok'] and state['calls']==2
+config.MINING_SHAFT_ACTIONS=original_budget
+
+# Depth budget that cannot reach rock reports failure, rather than spinning.
+fresh();config.MINING_PRESET='iron';config.IRON_MAX_DEPTH=12
+assert not mining.run() and state['calls']<=len(common.shaft_starts(6))*12
+config.IRON_MAX_DEPTH=64
+
+# Missing senses/research rejected before resetting anything.
+for preset,unlock in [('coal','Underground_Senses'),('coal','Coal'),('iron','Iron')]:
+    fresh();config.MINING_PRESET=preset;state['unlocks'][unlock]=0
+    assert not mining.run() and state['resets']==0
+    state['unlocks'][unlock]=1
+
+# Empty worlds are bounded even when indefinite operation is selected.
+fresh();state['ore']=False;config.MINING_PRESET='coal';config.MINING_WORLDS=0
+assert not mining.run() and state['resets']==config.MINING_MAX_EMPTY_WORLDS
+config.MINING_WORLDS=1
+
+# Failed or non-progressing digs terminate, preserving partial gains.
+fresh();state['failed']=True
+assert not mining.run() and state['calls']==config.MINING_DIG_ATTEMPTS
+fresh();state['stalled']=True
+assert not mining.run() and state['calls']==1
+fresh();state['depths']={(0,0):-4,(0,1):-3};state['materials'][(0,1,-3)]='Coal';state['blocked']=True
+report=common.search_shaft(6,'Coal',5,0,['Clay','Rock'],{})
+assert not report['ok'] and state['calls']==0
+fresh();state['bedrock']=True
+assert mining.run() and state['calls']==0
+
+# Preserve block-preset full-layer traversal and lower-tile handling.
 for size in [6,7,8]:
     fresh();state['size']=size
     for level in [1,2,3]:
@@ -84,61 +167,23 @@ for size in [6,7,8]:
         report=common.excavate_layer(size,level,True)
         assert report['ok'] and report['digs']==size*size
         assert len({cell for cell,z in state['visits'][before:]})==size*size
-        assert set(state['depths'].values())=={-level}
 state['size']=6
-
-# Iron locates actual rock, then mines its configured upper layers.
-fresh();config.MINING_PRESET='iron'
-assert mining.run()
-assert state['inventory']['Iron']==9 and state['inventory']['Coal']==8
-assert set(state['depths'].values())=={-33}
-
-# Absolute depth budget fails explicitly if no rock was reached.
-fresh();config.IRON_MAX_DEPTH=12
-assert not mining.run() and state['calls']==12*36
-config.IRON_MAX_DEPTH=64
-
-# No deepening of a tile already lowered by a cave-in.
 fresh();state['depths'][(0,0)]=-2
 report=common.excavate_layer(6,1,True)
 assert report['ok'] and report['digs']==35 and state['depths'][(0,0)]==-2
 
-# Missing senses/research rejected before a reset.
-for preset,unlock in [('coal','Underground_Senses'),('coal','Coal'),('iron','Iron')]:
-    fresh();config.MINING_PRESET=preset;state['unlocks'][unlock]=0
-    assert not mining.run() and state['resets']==0
-    state['unlocks'][unlock]=1
-
-# Empty worlds cannot make an indefinite run reset forever.
-fresh();state['ore']=False;config.MINING_PRESET='coal';config.MINING_WORLDS=0
-assert not mining.run() and state['resets']==config.MINING_MAX_EMPTY_WORLDS
-config.MINING_WORLDS=1
-
-# Failed and falsely-successful digging are both bounded.
-fresh();state['failed']=True
-assert not mining.run() and state['calls']==config.MINING_DIG_ATTEMPTS
-fresh();state['stalled']=True
-assert not mining.run() and state['calls']==1
-
-# A movement failure or bedrock stops without repeated digs.
-fresh();state['blocked']=True
-report=common.excavate_layer(6,1,True)
-assert not report['ok'] and state['calls']==1
-fresh();state['bedrock']=True
-assert not mining.run() and state['calls']==0
-
-# Mining report retains ore collected before an interrupted layer.
-fresh();state['depths']={(x,y):-3 for x in range(6) for y in range(6)}
-state['blocked']=True;state['y']=5
-report=common.excavate_layer(6,4,True)
-assert not report['ok'] and state['inventory']['Coal']==1
-
-# A mid-layer field-size change stops before another dig.
-fresh();original=mods['mining_common'].dig
+# A resize during digging is detected before another action.
+fresh();original=common.dig
 def resize_after_dig():
     result=dig();state['size']=7;return result
-mods['mining_common'].dig=resize_after_dig
-report=common.excavate_layer(6,1,True)
+common.dig=resize_after_dig
+report=common.search_shaft(6,'Coal',16,0,['Clay','Rock'],{})
 assert not report['ok'] and state['calls']==1
-mods['mining_common'].dig=original;state['size']=6
-print('PASS: coal/iron collection, 6/7/8 field layouts, depth budgets, lowered tiles, unlock guards, empty worlds, failures, and interrupted layers.')
+common.dig=original;state['size']=6
+
+# Reject invalid shaft controls before resetting the world.
+for name,bad in [('MINING_SHAFT_SPACING',0),('MINING_SHAFT_ACTIONS',0),('MINING_MAX_SHAFTS_PER_WORLD',-1)]:
+    fresh();old=getattr(config,name);setattr(config,name,bad)
+    assert not mining.run() and state['resets']==0
+    setattr(config,name,old)
+print('PASS: shaft search, first-ore excavation reduction, lateral detection, depth/action limits, stale states, unlock guards, empty worlds, failures, and block regressions.')

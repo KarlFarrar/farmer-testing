@@ -17,8 +17,8 @@ pumpkin_strategy     Repairs and harvests the planned pumpkin square.
 sunflower_strategy   Tracks and chooses maximum-petal sunflower harvests.
 mining               Dispatches block, coal, and iron mining activities.
 mining_common        Shared world resets and depth-aware excavation.
-coal_strategy        Shallow, layer-by-layer coal collection.
-iron_strategy        Upper-rock excavation for iron.
+coal_strategy        Shallow shaft search and visible coal detection.
+iron_strategy        Direct shafts and visible iron following.
 mining_navigation    Bounded underground movement.
 
 ## Replacing the old set
@@ -86,48 +86,57 @@ If a crop needs sorting, a multi-tile harvest rule, a route, or a puzzle solver,
 give it a strategy module and coordinate it from farm instead of putting the
 rule in generic crop care. Geometry belongs in farm_layout.
 
-## Mining: blocks, coal, and iron
-
-The default activity is now `mining`, with `MINING_PRESET = "coal"` and one
-finite world. Run `main` in the game. Select iron by changing:
+## Mining: targeted shafts for coal and iron
 
 ```python
 ACTIVITY = "mining"
-MINING_PRESET = "iron"  # or "coal" / "blocks"
-MINING_WORLDS = 1      # 0 repeats until stopped or a failure/empty-world limit
+MINING_PRESET = "coal"  # or "iron" / "blocks"
+MINING_WORLDS = 1      # 0 repeats, subject to failure/empty-world limits
 ```
 
-Selecting mining clears the existing farm before each world. The controller
-checks required unlocks before resetting. Coal and iron require Mining,
-Underground Senses, and the corresponding ore unlock. Neither routine requires
-Timing, Prospecting, extra drones, or Python `for` loops.
+Coal and iron now dig at spaced shaft starts instead of excavating every tile
+at each depth. Before digging ordinary ground, they inspect the four adjacent
+tiles and move toward visible target ore. Ore underfoot is dug immediately.
+This prioritizes finding ore with fewer excavation operations over recovering
+every ore block in a world. Deep shafts can lose neighboring ore to cave-ins.
+There is no claim of optimal yield per minute; compare actual inventory gains
+and run time in your game. World reports include successful dig counts.
 
-- `mining_common` owns resetting, bounded digging, depth-aware excavation,
-  and consistent result reports.
-- `coal_strategy` excavates shallow layers. `COAL_LAYERS = 16` is the default;
-  the configurable range is 1 through 16.
-- `iron_strategy` excavates until it observes actual Rock or Iron, then
-  continues `IRON_ROCK_LAYERS = 16` layers beyond that first observation.
-  `IRON_MAX_DEPTH = 64` bounds the entire search/excavation depth. If no rock
-  is found within the budget, it stops with an explanation.
+Selecting mining still resets the existing farm before each world. Unlock
+checks happen before the reset. No Timing, Prospecting, or extra drones are
+required. The default remains coal, one finite world.
 
-Both strategies complete one field layer before deepening the next, using
-actual `get_pos_z()` readings. Tiles already lowered by cave-ins are skipped
-until the rest catches up. A successful dig that does not lower the tile,
-blocked movement, bedrock, and field-size changes stop the run explicitly.
-Routes reverse between layers and adapt to the current square field size.
+- `coal_strategy`: searches shallow shafts to `COAL_MAX_DEPTH = 16`, stopping
+  when the current shaft reaches Clay or Rock. Visible ore is considered before
+  stopping at those seam boundaries, subject to the absolute depth cap.
+- `iron_strategy`: drills toward rock, detects visible iron, and follows it.
+  Once Rock or Iron is encountered, that shaft gets at most another
+  `IRON_ROCK_LAYERS = 16` vertical depth, within `IRON_MAX_DEPTH = 64` overall.
+- `mining_common`: shared shaft search, state tracking, reset/dig helpers, and
+  the existing layer traversal used by the blocks preset.
 
-Iron uses broad excavation of the upper rock region, collecting shallow coal
-as a byproduct. It does not spend coal on prospecting or follow individual
-veins. This is a bounded baseline for the current unlocks, not a proven maximum
-throughput solver. These routines do not guarantee preservation of every ore
-lost to game cave-ins, and do not use `place()` to repair terrain.
+Shaft controls in `config`:
 
-`MINING_REPORT_WORLDS = True` prints each world's actual inventory gain.
-`MINING_MAX_EMPTY_WORLDS = 3` prevents indefinite runs from endlessly resetting
-worlds without collecting the selected resource. `MINING_WORLDS` counts completed
-worlds, including empty ones. A partial failed world's gain is also reported.
-The blocks preset retains its configurable `MINING_SWEEPS_PER_WORLD` behavior.
+```python
+MINING_SHAFT_SPACING = 3
+MINING_MAX_SHAFTS_PER_WORLD = 0  # all spaced starts; positive values cap them
+MINING_SHAFT_ACTIONS = 256      # per shaft, counting digs and ore-following moves
+```
+
+On 6x6 with spacing 3, the starts are (0,0), (3,0), (3,3), and (0,3).
+Starts adapt to larger fields and avoid placing a shaft nearly adjacent to the
+first shaft across the wrapping edge. Smaller spacing searches more locations
+and spends more excavation effort. The visited-state dictionary prevents
+re-entering already explored ore states during the same world.
+
+Depth and action budgets bound searches. Bedrock ends the current shaft;
+failed movement, failed digging, a successful dig with no depth progress, or a
+field-size change stop the run with a reason. An iron world that never reaches
+rock fails explicitly. Failed reports preserve the ore collected so far.
+`MINING_MAX_EMPTY_WORLDS = 3` bounds repeated worlds with no target gain.
+
+The blocks preset retains its old layer traversal. These changes do not use
+coal-consuming prospecting, repair terrain, or solve deeper mining puzzles.
 
 ## Returning to farming
 Stop main. Set ACTIVITY = "farm" and RESET_WORLD_ON_START = True, then run main.
@@ -173,8 +182,14 @@ python tests/mining_checks.py
 ```
 
 These are offline simulations, not execution in the game. Current mining API
-names and the shallow coal/upper-rock strategies were checked against the
+names were checked against the
 public source examples:
 
 - https://github.com/Semy0nBu/the-farmer-was-replaced/blob/main/scripts/dlc/coal.py
 - https://github.com/Semy0nBu/the-farmer-was-replaced/blob/main/scripts/dlc/iron.py
+
+Shaft checks compare digs to first collection against the old full-layer
+algorithm in a fixed offline terrain model. They also exercise neighboring
+ore detection, depth/action limits, stale-state suppression, empty worlds,
+unlock guards, and existing block/farming behavior. Simulated excavation
+counts do not establish actual in-game speed or ore yield.
