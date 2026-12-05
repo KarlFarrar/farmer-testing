@@ -37,6 +37,9 @@ def validate():
         return "COAL_MAX_DEPTH must be between 1 and 16."
     if preset == "iron" and (config.IRON_ROCK_LAYERS < 1 or config.IRON_MAX_DEPTH < 1):
         return "Iron depth budgets must be positive."
+    if preset == "iron":
+        if config.IRON_COAL_RESERVE < 0 or config.IRON_PROSPECTS_PER_WORLD < 0 or config.IRON_BLIND_DIGS < 1:
+            return "Check iron coal reserve, prospect count, and blind-dig settings."
     if preset in ["coal", "iron", "petrified_pumpkins"]:
         if config.MINING_SHAFT_SPACING < 1 or config.MINING_SHAFT_ACTIONS < 1 or config.MINING_MAX_SHAFTS_PER_WORLD < 0:
             return "Check shaft spacing, action budget, and shaft count settings."
@@ -80,6 +83,8 @@ def run():
         worlds = worlds + 1
         if config.MINING_REPORT_WORLDS:
             print(config.MINING_PRESET, "world", worlds, "gain", report["gain"], "total", total, "successful digs", report["digs"])
+        if config.MINING_REPORT_WORLDS and "prospects" in report:
+            print("Iron prospects", report["prospects"], "coal used", report["coal_used"])
         if report["reason"] != "":
             print(report["reason"])
         if report["gain"] > 0:

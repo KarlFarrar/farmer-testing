@@ -18,7 +18,7 @@ sunflower_strategy   Tracks and chooses maximum-petal sunflower harvests.
 mining               Dispatches block, coal, and iron mining activities.
 mining_common        Shared world resets and depth-aware excavation.
 coal_strategy        Shallow shaft search and visible coal detection.
-iron_strategy        Direct shafts and visible iron following.
+iron_strategy        Shaft search with optional coal-budgeted prospecting.
 under_crop_common  Batch affordability, clay exposure, and bounded growth waits.
 rice_strategy        Rice batches on successive clay terraces.
 bamboo_strategy      Access lanes, fruit plucking, and retained-stem harvesting.
@@ -107,8 +107,8 @@ There is no claim of optimal yield per minute; compare actual inventory gains
 and run time in your game. World reports include successful dig counts.
 
 Selecting mining still resets the existing farm before each world. Unlock
-checks happen before the reset. No Timing, Prospecting, or extra drones are
-required. The default remains coal, one finite world.
+checks happen before the reset. No Timing or extra drones are required.
+Iron uses Prospecting when enabled and unlocked, with a basic-search fallback. The default remains coal, one finite world.
 
 - `coal_strategy`: searches shallow shafts to `COAL_MAX_DEPTH = 16`, stopping
   when the current shaft reaches Clay or Rock. Visible ore is considered before
@@ -139,8 +139,47 @@ field-size change stop the run with a reason. An iron world that never reaches
 rock fails explicitly. Failed reports preserve the ore collected so far.
 `MINING_MAX_EMPTY_WORLDS = 3` bounds repeated worlds with no target gain.
 
-The blocks preset retains its old layer traversal. These changes do not use
-coal-consuming prospecting, repair terrain, or solve deeper mining puzzles.
+The blocks preset retains its old layer traversal. Coal and fossil searches
+do not consume coal for prospecting. Terrain repair and deeper mining puzzles
+are outside these strategies.
+
+## Iron Prospecting
+
+Update `iron_strategy`, `config`, and `mining` in the game. No new game module
+is needed. Select `MINING_PRESET = "iron"` and run `main`; the currently selected
+preset has not been changed automatically.
+
+```python
+IRON_USE_PROSPECTING = True
+IRON_COAL_RESERVE = 10
+IRON_PROSPECTS_PER_WORLD = 64
+IRON_BLIND_DIGS = 8
+```
+
+After reaching rock, iron underfoot and visible neighboring ore take priority.
+Otherwise, `prospect_iron()` is called once and its returned direction is stored
+and followed. Each call costs one coal. `None` can mean the drone is directly
+above buried ore, no ore is in range, or insufficient coal. The search therefore
+inspects up to `IRON_BLIND_DIGS` deeper blocks before another paid probe,
+checking for visible iron after every dig. Collecting iron ends that cooldown.
+
+The coal reserve is the larger of `IRON_COAL_RESERVE` and an optional shared
+`RESOURCE_RESERVES[Items.Coal]`. The prospect count budget is shared by all
+shafts in the world. Low coal or an exhausted budget falls back to ordinary
+shaft searching; it does not automatically clear the world or run coal mining.
+Locked or disabled Prospecting uses the previous iron strategy. Zero as the
+prospect count disables paid calls. World reports show actual calls and coal
+spent, separately from coal collected during descent.
+
+Depth and per-shaft action limits remain enforced; prospect calls count toward
+the action limit too. No more than one paid call is made per guidance decision.
+These are configurable starting policies, not measured optimum settings.
+
+Reference: [exported in-game Iron Prospecting guide](https://github.com/ChristopheCVB/TheFarmerWasReplacedDocs/blob/main/guides/unlocks/prospecting.md).
+
+Run `python tests/iron_checks.py` for offline tests covering guidance, `None`,
+coal reserves, shared spending budgets, fallback, and failure handling. These
+simulations do not establish actual in-game throughput.
 
 ## Rice, bamboo, and petrified pumpkins
 

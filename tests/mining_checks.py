@@ -11,11 +11,14 @@ def enum(names):
 Entities = enum('Grass Bush Tree Carrot Pumpkin Dead_Pumpkin Sunflower')
 Items = enum('Hay Wood Carrot Water Fertilizer Coal Iron')
 Grounds = enum('Grassland Soil Dirt Clay Rock Coal Iron Bedrock')
-Unlocks = enum('Mining Underground_Senses Coal Iron')
+Unlocks = enum('Mining Underground_Senses Coal Iron Prospecting')
 Hats = enum('Straw_Hat Mining_Hat')
 state = dict(size=6, x=0, y=0, depths={}, inventory=Counter(), resets=0,
              calls=0, failed=False, blocked=False, stalled=False, ore=True,
              bedrock=False, visits=[], first_ore={}, materials={}, unlocks={name:1 for name in vars(Unlocks)})
+# Keep baseline shaft tests on the no-Prospecting fallback.
+state['unlocks']['Prospecting']=0
+
 directions = {'North':(0,1), 'East':(1,0), 'South':(0,-1), 'West':(-1,0)}
 def coordinate(direction=None):
     dx,dy = directions.get(direction,(0,0))

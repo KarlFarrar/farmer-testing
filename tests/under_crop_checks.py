@@ -11,7 +11,7 @@ def enum(names):
 Entities=enum('Grass Bush Tree Carrot Pumpkin Dead_Pumpkin Sunflower Rice Bamboo')
 Items=enum('Hay Wood Carrot Water Fertilizer Coal Iron Pumpkin Rice Bamboo')
 Grounds=enum('Grassland Soil Dirt Clay Rice_Terrace Dry_Rice_Terrace Rock Iron Coal Bedrock Petrified_Pumpkin')
-Unlocks=enum('Mining Underground_Senses Coal Iron Rice Bamboo Petrified_Pumpkins')
+Unlocks=enum('Mining Underground_Senses Coal Iron Rice Bamboo Petrified_Pumpkins Prospecting')
 Hats=enum('Straw_Hat Mining_Hat')
 state=dict(size=6,x=0,y=0,z={},plants={},ground_override={},inventory=Counter(),
            now=0,hover=1,resets=0,events=[],no_clay=False,frozen=False,blocked=False,

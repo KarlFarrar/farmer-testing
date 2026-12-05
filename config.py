@@ -89,3 +89,10 @@ BAMBOO_RICE_RESERVE = 0
 UNDERGROUND_GROWTH_WAIT_FLIPS = 1
 PETRIFIED_MAX_DEPTH = 256
 PETRIFIED_SHAFT_ACTIONS = 512
+
+# Optional iron guidance. Each prospect_iron() call costs one coal.
+IRON_USE_PROSPECTING = True
+IRON_COAL_RESERVE = 10
+IRON_PROSPECTS_PER_WORLD = 64
+# After an inconclusive probe, inspect this many deeper blocks before probing again.
+IRON_BLIND_DIGS = 8

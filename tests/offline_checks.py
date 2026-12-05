@@ -10,7 +10,7 @@ def enum(names):
 Entities=enum('Grass Bush Tree Carrot Pumpkin Dead_Pumpkin Sunflower')
 Items=enum('Hay Wood Carrot Water Fertilizer Power')
 Grounds=enum('Grassland Soil Bedrock Rock Iron')
-Unlocks=enum('Mining Underground_Senses Coal Iron')
+Unlocks=enum('Mining Underground_Senses Coal Iron Prospecting')
 Hats=enum('Straw_Hat Mining_Hat')
 state={'size':6,'x':0,'y':0,'tiles':{},'harvests':[], 'cost_reads':Counter(),
        'inventory':dict(Hay=100000,Wood=100000,Carrot=100000,Water=0,Fertilizer=0),
