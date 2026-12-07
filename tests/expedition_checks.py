@@ -30,7 +30,7 @@ def prospect():s['inv']['Coal']-=1;s['probes']+=1;return None
 def push(d):s['pushes']+=1;s['inv']['Mushroom']+=2;return True
 api=dict(Entities=Entities,Items=Items,Grounds=Grounds,Unlocks=Unlocks,Hats=Hats,North='North',East='East',South='South',West='West',get_world_size=lambda:s['size'],get_pos_x=lambda:s['x'],get_pos_y=lambda:s['y'],get_pos_z=depth,get_ground_type=ground,move=move,dig=dig,clear=clear,change_hat=lambda h:None,num_items=lambda i:s['inv'][i],num_unlocked=lambda u:s['unlocks'].get(u,0),prospect_iron=prospect,measure=lambda d=None:1,can_push=lambda d:True,push=push,print=lambda *a:None)
 mods={}
-for name in ['config','mining_navigation','mining_common','quartz_strategy','mushroom_strategy','mine_expedition']:
+for name in ['config','mining_navigation','mining_common','quartz_strategy','mushroom_strategy','mine_survey','mine_expedition']:
     mod=ModuleType(name);mod.__dict__.update(api);sys.modules[name]=mod
     exec(compile((root/(name+'.py')).read_text(),name,'exec'),mod.__dict__);mods[name]=mod
 c=mods['config'];ex=mods['mine_expedition'];c.MINE_MAX_DEPTH=12;c.MINING_MAX_SHAFTS_PER_WORLD=1;c.MINE_IRON_PROBE_DEPTH=99
@@ -75,3 +75,47 @@ r=ex.run_world();assert r['ok'] and r['coal_used']==2 and s['inv']['Coal']==10 a
 s.update(tiles={(0,0,0):'Quartz'},digs=[],inv=Counter());s['unlocks']['Quartz']=0
 r=ex.run_world();assert r['ok'] and not s['digs']
 print('PASS: mixed resources, visible ore routing, disabled resources, mushroom handoff, coal accounting, and unlock guards.')
+
+# Full-field surveys find remote exposed ores, including a block exposed by digging.
+s['unlocks']['Quartz']=1
+s.update(tiles={(0,0,0):'Dirt',(3,3,0):'Quartz',(3,3,-1):'Coal'},digs=[],moves=[],inv=Counter(),probes=0)
+c.MINE_SURVEY_INTERVAL=2;c.MINE_SURVEY_MAX_PASSES=4;c.MINE_SURVEY_MAX_ACTIONS=1000
+c.MINE_MAX_ACTIONS=1000;c.MINE_MAX_DEPTH=3;c.MINE_IRON_PROBE_DEPTH=99
+r=ex.run_world()
+assert r['ok'] and r['gains']['quartz']==1 and r['gains']['coal']==1, r
+# The drone revisits the remotely exposed coordinate to collect the second block.
+assert s['digs'].count('Quartz')==1 and s['digs'].count('Coal')==1
+
+# Survey pass limit preserves the world and reports an incomplete result.
+s.update(tiles={(3,3,0):'Quartz',(3,3,-1):'Coal'},digs=[],moves=[],inv=Counter())
+c.MINE_SURVEY_MAX_PASSES=1
+r=ex.run_world()
+assert r['ok'] and r['stop_worlds'] and 'incomplete' in r['reason'] and r['gains']['quartz']==1
+
+# Action limits stop explicitly before completing the field.
+s.update(tiles={(3,3,0):'Quartz'},digs=[],moves=[],inv=Counter())
+c.MINE_SURVEY_MAX_PASSES=4;c.MINE_SURVEY_MAX_ACTIONS=3
+r=ex.run_world()
+assert r['ok'] and r['stop_worlds'] and 'action limit' in r['reason']
+
+# Mushrooms encountered in a survey stop the expedition without digging them.
+s.update(tiles={(3,3,0):'Mushroom'},digs=[],moves=[],inv=Counter())
+c.MINE_SURVEY_MAX_ACTIONS=1000
+r=ex.run_world()
+assert r['ok'] and r['stop_worlds'] and 'Mushroom' in r['reason'] and 'Mushroom' not in s['digs']
+print('PASS: interval survey finds distant ore, repeats for newly exposed blocks, and stops on limits or mushroom layers.')
+
+# A dense exposed seam needs more than eight passes; zero limits must resume descent.
+s['unlocks']['Quartz']=1
+s.update(tiles={(3,3,-i):'Quartz' for i in range(10)},digs=[],moves=[],inv=Counter())
+c.MINE_SURVEY_INTERVAL=2;c.MINE_SURVEY_MAX_PASSES=0;c.MINE_SURVEY_MAX_ACTIONS=0
+c.MINE_MAX_ACTIONS=0;c.MINE_MAX_DEPTH=7;c.MINE_IRON_PROBE_DEPTH=99
+r=ex.run_world()
+assert r['ok'] and not r['stop_worlds'] and s['z'][(0,0)]== -7, r
+assert r['gains']['quartz']==7
+# Positive limits still stop rather than falsely reporting a complete scan.
+s.update(tiles={(3,3,0):'Quartz',(3,3,-1):'Quartz'},digs=[],moves=[],inv=Counter())
+c.MINE_SURVEY_MAX_PASSES=1
+r=ex.run_world()
+assert r['stop_worlds'] and 'pass limit' in r['reason']
+print('PASS: uncapped survey clears dense ore and resumes descent across checkpoints.')

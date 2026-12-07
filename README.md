@@ -2,7 +2,7 @@
 
 
 ## Install
-Create/replace the twenty-one in-game files listed below in the same folder.
+Create/replace the twenty-two in-game files listed below in the same folder.
 The downloadable filenames end in .py; in-game imports omit the extension.
 Run main only. Stop the previous script before changing settings.
 
@@ -25,6 +25,7 @@ bamboo_strategy      Access lanes, fruit plucking, and retained-stem harvesting.
 pet_pumpkin_strategy  Deep fossil shafts yielding ordinary pumpkins.
 mining_navigation    Bounded underground movement.
 mine_expedition      Shared multi-resource expedition.
+mine_survey          Repeated full-field exposed-ore surveys.
 quartz_strategy      Quartz eligibility for expedition collection.
 mushroom_strategy    Safe matching-pair mushroom handoff.
 
@@ -95,7 +96,7 @@ rule in generic crop care. Geometry belongs in farm_layout.
 
 ## Multi-resource expedition
 
-Install `mine_expedition`, `quartz_strategy`, and `mushroom_strategy`, and update `config` and `mining`.
+Install `mine_expedition`, `mine_survey`, `quartz_strategy`, and `mushroom_strategy`, and update `config` and `mining`.
 Select `ACTIVITY = "mining"`, `MINING_PRESET = "expedition"`, then run `main`.
 The first action resets the world, clearing the existing farm. Existing
 single-resource presets remain available.
@@ -104,7 +105,7 @@ single-resource presets remain available.
 MINE_COLLECT = {"coal": True, "iron": True, "quartz": True,
                 "petrified_pumpkins": True, "mushrooms": True}
 MINE_MAX_DEPTH = 256
-MINE_MAX_ACTIONS = 1000
+MINE_MAX_ACTIONS = 0  # no overall cap
 MINE_IRON_PROBE_DEPTH = 16
 ```
 
@@ -115,6 +116,33 @@ prospecting falls back to normal digging. Reports include gross gains by type
 and coal used, so mined coal is not hidden by prospecting costs. Expedition
 uses conservative navigation charges against its action limit; reported digs
 are actual successful digs.
+
+Every `MINE_SURVEY_INTERVAL` depth units (default 10), the expedition visits
+all coordinates, digs enabled exposed ore below the depth limit, and repeats
+full passes until a pass finds no eligible ore. Each scan uses the actual ground
+and depth at each coordinate, so uneven exposed terrain is supported. It does
+not excavate ordinary ground or chase buried deposits during the survey. A
+completed wrapping pass returns to its starting coordinate; the expedition
+then resumes descent. Checkpoints are shared across the world, so returning to a
+shallower shaft does not repeat already completed depth checkpoints.
+
+```python
+MINE_SURVEY_INTERVAL = 10
+MINE_SURVEY_MAX_PASSES = 0  # continue until a clear pass
+MINE_SURVEY_MAX_ACTIONS = 0  # no survey cap
+MINE_MAX_ACTIONS = 0  # no overall cap
+```
+
+Zero disables the corresponding pass or action limit. Set a positive value to
+cap it explicitly. A full pass requires `size * (size + 1)` moves, plus one dig per collected
+block. A second clear pass is required to establish that no eligible exposed
+ore remains. If survey or overall action limits, or the survey pass limit, are
+reached before that clear pass, the expedition stops and reports an incomplete
+survey without resetting the world. A mushroom encounter also stops the entire
+expedition and preserves the layer after the existing one-pair handler. Disabled
+or locked ores and ores at or below the maximum depth are excluded from the clear
+pass; cave-ins can still destroy adjacent resources. These limits are defaults
+to tune and do not establish optimal throughput.
 
 The quartz strategy governs visible-quartz eligibility, and the mushroom strategy
 handles the mushroom encounter. On a mushroom tile it tries one directly

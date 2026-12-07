@@ -3,6 +3,7 @@ import mining_common
 import mining_navigation
 import quartz_strategy
 import mushroom_strategy
+import mine_survey
 
 
 def enabled(ground):
@@ -68,9 +69,10 @@ def run_world():
     visited = {}
     directions = [North, East, South, West]
     shaft = 0
-    while shaft < len(starts) and budget["actions"] < config.MINE_MAX_ACTIONS:
+    next_survey = config.MINE_SURVEY_INTERVAL
+    while shaft < len(starts) and (config.MINE_MAX_ACTIONS == 0 or budget["actions"] < config.MINE_MAX_ACTIONS):
         pos = starts[shaft]
-        if budget["actions"] + 2 * size > config.MINE_MAX_ACTIONS:
+        if config.MINE_MAX_ACTIONS > 0 and budget["actions"] + 2 * size > config.MINE_MAX_ACTIONS:
             break
         if get_world_size() != size or not mining_navigation.go_to(pos[0], pos[1]):
             return finish(False, "Could not reach expedition shaft or field size changed.", before, budget, True)
@@ -78,15 +80,26 @@ def run_world():
         budget["actions"] = budget["actions"] + 2 * size
         blind = 0
         local = 0
-        while budget["actions"] < config.MINE_MAX_ACTIONS and local < config.MINING_SHAFT_ACTIONS:
+        while (config.MINE_MAX_ACTIONS == 0 or budget["actions"] < config.MINE_MAX_ACTIONS) and local < config.MINING_SHAFT_ACTIONS:
             if get_world_size() != size:
                 return finish(False, "Field size changed during expedition.", before, budget, True)
             ground = get_ground_type()
             depth = -get_pos_z()
             if ground == Grounds.Mushroom:
-                used = mushroom_strategy.match(config.MINE_MAX_ACTIONS - budget["actions"])
+                used = mushroom_strategy.match(1)
                 budget["actions"] = budget["actions"] + used
                 return finish(True, "Mushroom layer reached; expedition stopped to preserve unmatched mushrooms.", before, budget, True)
+            if depth >= next_survey:
+                survey = mine_survey.scan(size, budget, enabled)
+                if not survey["ok"]:
+                    return finish(False, survey["reason"], before, budget, True)
+                if not survey["complete"]:
+                    return finish(True, survey["reason"], before, budget, True)
+                # A completed wrapped scan returns to its starting coordinate.
+                # Refresh depth and observations: the survey may have changed them.
+                visited = {}
+                next_survey = next_survey + config.MINE_SURVEY_INTERVAL
+                continue
             if ground == Grounds.Bedrock or depth >= config.MINE_MAX_DEPTH:
                 break
             visited[(get_pos_x(), get_pos_y(), get_pos_z())] = True
@@ -112,7 +125,7 @@ def run_world():
                 floor = config.IRON_COAL_RESERVE
                 if Items.Coal in config.RESOURCE_RESERVES and config.RESOURCE_RESERVES[Items.Coal] > floor:
                     floor = config.RESOURCE_RESERVES[Items.Coal]
-                if budget["iron_probes"] < config.IRON_PROSPECTS_PER_WORLD and num_items(Items.Coal) >= floor + 1 and budget["actions"] + 1 < config.MINE_MAX_ACTIONS and local + 1 < config.MINING_SHAFT_ACTIONS:
+                if budget["iron_probes"] < config.IRON_PROSPECTS_PER_WORLD and num_items(Items.Coal) >= floor + 1 and (config.MINE_MAX_ACTIONS == 0 or budget["actions"] + 1 < config.MINE_MAX_ACTIONS) and local + 1 < config.MINING_SHAFT_ACTIONS:
                     old = num_items(Items.Coal)
                     direction = prospect_iron()
                     budget["coal_used"] = budget["coal_used"] + old - num_items(Items.Coal)

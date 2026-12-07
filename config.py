@@ -101,5 +101,10 @@ IRON_BLIND_DIGS = 8
 MINE_COLLECT = {"coal": True, "iron": True, "quartz": True,
                 "petrified_pumpkins": True, "mushrooms": True}
 MINE_MAX_DEPTH = 256
-MINE_MAX_ACTIONS = 1000
+MINE_MAX_ACTIONS = 0  # 0 means no overall action cap
 MINE_IRON_PROBE_DEPTH = 16
+
+# Full-field exposed-ore surveys; incomplete surveys stop the expedition.
+MINE_SURVEY_INTERVAL = 10
+MINE_SURVEY_MAX_PASSES = 0  # 0 means repeat until a clear pass
+MINE_SURVEY_MAX_ACTIONS = 0  # 0 means no per-survey action cap

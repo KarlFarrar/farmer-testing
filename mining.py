@@ -56,7 +56,9 @@ def validate():
         if config.BAMBOO_HARVESTS_PER_PLANT < 1 or config.BAMBOO_MAX_PASSES < 1 or config.BAMBOO_RICE_RESERVE < 0:
             return "Check bamboo harvest, growth pass, and rice reserve settings."
     if preset == "expedition":
-        if config.MINE_MAX_DEPTH < 1 or config.MINE_MAX_ACTIONS < 1 or config.MINE_IRON_PROBE_DEPTH < 0:
+        if config.MINE_SURVEY_INTERVAL < 1 or config.MINE_SURVEY_MAX_PASSES < 0 or config.MINE_SURVEY_MAX_ACTIONS < 0:
+            return "Check expedition survey interval, pass, and action limits."
+        if config.MINE_MAX_DEPTH < 1 or config.MINE_MAX_ACTIONS < 0 or config.MINE_IRON_PROBE_DEPTH < 0:
             return "Check expedition depth and action budgets."
         if config.MINING_SHAFT_SPACING < 1 or config.MINING_SHAFT_ACTIONS < 1 or config.MINING_MAX_SHAFTS_PER_WORLD < 0:
             return "Check expedition shaft settings."
