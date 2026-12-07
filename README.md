@@ -2,7 +2,7 @@
 
 
 ## Install
-Create/replace the eighteen in-game files listed below in the same folder.
+Create/replace the twenty-one in-game files listed below in the same folder.
 The downloadable filenames end in .py; in-game imports omit the extension.
 Run main only. Stop the previous script before changing settings.
 
@@ -24,6 +24,9 @@ rice_strategy        Rice batches on successive clay terraces.
 bamboo_strategy      Access lanes, fruit plucking, and retained-stem harvesting.
 pet_pumpkin_strategy  Deep fossil shafts yielding ordinary pumpkins.
 mining_navigation    Bounded underground movement.
+mine_expedition      Shared multi-resource expedition.
+quartz_strategy      Quartz eligibility for expedition collection.
+mushroom_strategy    Safe matching-pair mushroom handoff.
 
 ## Replacing the old set
 The previous layout, navigation, crops, watering, and pumpkins modules are no
@@ -89,6 +92,43 @@ lookup is generated automatically. Trees retain a special spacing helper.
 If a crop needs sorting, a multi-tile harvest rule, a route, or a puzzle solver,
 give it a strategy module and coordinate it from farm instead of putting the
 rule in generic crop care. Geometry belongs in farm_layout.
+
+## Multi-resource expedition
+
+Install `mine_expedition`, `quartz_strategy`, and `mushroom_strategy`, and update `config` and `mining`.
+Select `ACTIVITY = "mining"`, `MINING_PRESET = "expedition"`, then run `main`.
+The first action resets the world, clearing the existing farm. Existing
+single-resource presets remain available.
+
+```python
+MINE_COLLECT = {"coal": True, "iron": True, "quartz": True,
+                "petrified_pumpkins": True, "mushrooms": True}
+MINE_MAX_DEPTH = 256
+MINE_MAX_ACTIONS = 1000
+MINE_IRON_PROBE_DEPTH = 16
+```
+
+The expedition descends spaced shafts, digging enabled unlocked ore underfoot
+and diverting to visible neighboring ore. Iron prospecting uses the existing
+coal reserve, call limit, and blind-dig settings. Low coal or disabled/locked
+prospecting falls back to normal digging. Reports include gross gains by type
+and coal used, so mined coal is not hidden by prospecting costs. Expedition
+uses conservative navigation charges against its action limit; reported digs
+are actual successful digs.
+
+The quartz strategy governs visible-quartz eligibility, and the mushroom strategy
+handles the mushroom encounter. On a mushroom tile it tries one directly
+pushable adjacent lower matching pair,
+then ends the run without resetting, allowing the player to inspect the layer.
+It does not search or solve a complete mushroom stratum. Quartz is collected
+when visible but quartz distance prospecting is not implemented in this version.
+Disabled or locked ore underfoot ends the current shaft; nearby ore may still be
+lost to game cave-ins. The scan does not guarantee recovery of entire deposits.
+Rice and bamboo remain separate presets.
+
+Run `python tests/expedition_checks.py` for simulated mixed-ore, routing,
+resource guards, mushroom handoff, and coal accounting checks. Simulations do
+not establish in-game performance or accurately model every cave-in.
 
 ## Mining: targeted shafts for coal and iron
 

@@ -5,11 +5,12 @@ import iron_strategy
 import rice_strategy
 import bamboo_strategy
 import pet_pumpkin_strategy
+import mine_expedition
 
 
 def validate():
     preset = config.MINING_PRESET
-    if preset not in ["blocks", "coal", "iron", "rice", "bamboo", "petrified_pumpkins"]:
+    if preset not in ["blocks", "coal", "iron", "rice", "bamboo", "petrified_pumpkins", "expedition"]:
         return "Unknown MINING_PRESET. Check the available mining strategies."
     if num_unlocked(Unlocks.Mining) == 0:
         return "Unlock Mining before selecting the mining activity."
@@ -54,6 +55,13 @@ def validate():
     if preset == "bamboo":
         if config.BAMBOO_HARVESTS_PER_PLANT < 1 or config.BAMBOO_MAX_PASSES < 1 or config.BAMBOO_RICE_RESERVE < 0:
             return "Check bamboo harvest, growth pass, and rice reserve settings."
+    if preset == "expedition":
+        if config.MINE_MAX_DEPTH < 1 or config.MINE_MAX_ACTIONS < 1 or config.MINE_IRON_PROBE_DEPTH < 0:
+            return "Check expedition depth and action budgets."
+        if config.MINING_SHAFT_SPACING < 1 or config.MINING_SHAFT_ACTIONS < 1 or config.MINING_MAX_SHAFTS_PER_WORLD < 0:
+            return "Check expedition shaft settings."
+        if config.IRON_COAL_RESERVE < 0 or config.IRON_PROSPECTS_PER_WORLD < 0 or config.IRON_BLIND_DIGS < 1:
+            return "Check expedition prospecting settings."
     if config.MINING_MAX_EMPTY_WORLDS < 1:
         return "MINING_MAX_EMPTY_WORLDS must be positive."
     return None
@@ -69,7 +77,8 @@ def run():
                   "iron": iron_strategy.collect_world,
                   "rice": rice_strategy.collect_world,
                   "bamboo": bamboo_strategy.collect_world,
-                  "petrified_pumpkins": pet_pumpkin_strategy.collect_world}
+                  "petrified_pumpkins": pet_pumpkin_strategy.collect_world,
+                  "expedition": mine_expedition.run_world}
     collect = strategies[config.MINING_PRESET]
     worlds = 0
     empty = 0
@@ -85,6 +94,11 @@ def run():
             print(config.MINING_PRESET, "world", worlds, "gain", report["gain"], "total", total, "successful digs", report["digs"])
         if config.MINING_REPORT_WORLDS and "prospects" in report:
             print("Iron prospects", report["prospects"], "coal used", report["coal_used"])
+        if config.MINING_REPORT_WORLDS and "gains" in report:
+            print("Expedition gains", report["gains"])
+        if "stop_worlds" in report and report["stop_worlds"]:
+            print(report["reason"])
+            return True
         if report["reason"] != "":
             print(report["reason"])
         if report["gain"] > 0:

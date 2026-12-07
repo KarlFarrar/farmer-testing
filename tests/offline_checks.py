@@ -62,7 +62,7 @@ api=dict(Entities=Entities,Items=Items,Grounds=Grounds,Unlocks=Unlocks,Hats=Hats
 names=['config','resources','farm_navigation','farm_layout','crop_care',
        'pumpkin_strategy','sunflower_strategy','farm','mining_navigation',
        'mining_common','coal_strategy','iron_strategy','under_crop_common',
-       'rice_strategy','bamboo_strategy','pet_pumpkin_strategy','mining']
+       'rice_strategy','bamboo_strategy','pet_pumpkin_strategy','quartz_strategy','mushroom_strategy','mine_expedition','mining']
 mods={}
 for name in names:
     path=root/(name+'.py');source=path.read_text();tree=ast.parse(source)

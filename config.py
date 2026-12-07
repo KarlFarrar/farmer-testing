@@ -96,3 +96,10 @@ IRON_COAL_RESERVE = 10
 IRON_PROSPECTS_PER_WORLD = 64
 # After an inconclusive probe, inspect this many deeper blocks before probing again.
 IRON_BLIND_DIGS = 8
+
+# Multi-resource expedition settings.
+MINE_COLLECT = {"coal": True, "iron": True, "quartz": True,
+                "petrified_pumpkins": True, "mushrooms": True}
+MINE_MAX_DEPTH = 256
+MINE_MAX_ACTIONS = 1000
+MINE_IRON_PROBE_DEPTH = 16
